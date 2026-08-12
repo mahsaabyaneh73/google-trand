@@ -1,0 +1,50 @@
+name: Weekly Google Trends Report
+
+on:
+  schedule:
+    # هر دوشنبه ساعت 9:00 به وقت ایران (5:30 UTC) اجرا می‌شود
+    - cron: "30 5 * * 1"
+  workflow_dispatch: {}   # این خط اجازه می‌دهد از تب Actions دستی هم اجرا کنید
+
+jobs:
+  run-and-email:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run trends script
+        run: |
+          python3 trends_to_excel.py \
+            --keywords "${{ vars.TRENDS_KEYWORDS }}" \
+            --geo "${{ vars.TRENDS_GEO }}" \
+            --timeframe "${{ vars.TRENDS_TIMEFRAME }}" \
+            --output "google_trends_report.xlsx"
+
+      - name: Upload as workflow artifact (always kept, downloadable from Actions tab)
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-trends-report
+          path: google_trends_report.xlsx
+          retention-days: 90
+
+      - name: Email the report
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ vars.SMTP_HOST }}
+          server_port: ${{ vars.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USER }}
+          password: ${{ secrets.SMTP_PASS }}
+          subject: "گزارش هفتگی گوگل ترندز"
+          to: ${{ vars.EMAIL_TO }}
+          from: ${{ vars.SMTP_USER }}
+          body: "گزارش هفتگی گوگل ترندز پیوست شده است."
+          attachments: google_trends_report.xlsx
